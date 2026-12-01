@@ -1,0 +1,68 @@
+{
+  "$comment": "Owned by the PLATFORM team. This is the single source of truth for what each dev team is allowed to have. Dev teams never edit this file - they only ship code in their own repositories. Per team: repo is the team's repository and source is the Worker file inside it; scriptName is the name the code is uploaded under in the dispatch namespace (just a label the dispatcher uses to find it); everything else is policy applied to it. Values written as ${...} are specific to one account and come from the environment at deploy time.",
+  "account_id": "${CLOUDFLARE_ACCOUNT_ID}",
+  "dispatch_namespace": "platform-poc",
+  "registry_kv_id": "${REGISTRY_KV_ID}",
+  "compatibility_date": "2026-10-01",
+  "tenants": {
+    "team-a": {
+      "scriptName": "team-a-api",
+      "repo": "${GITHUB_REPOSITORY_OWNER}/workers-platform-poc-dev-team-a",
+      "source": "src/index.js",
+      "routes": [
+        "/api1"
+      ],
+      "tags": [
+        "team:team-a",
+        "cost-center:cc-1001",
+        "env:prod",
+        "tier:standard"
+      ],
+      "bindings": [
+        {
+          "type": "kv_namespace",
+          "name": "TEAM_KV",
+          "namespace_id": "${TEAM_A_KV_ID}"
+        }
+      ],
+      "limits": {
+        "cpuMs": 100,
+        "subRequests": 10
+      },
+      "egress": {
+        "allowedHosts": [
+          "www.cloudflare.com",
+          "api.github.com"
+        ]
+      }
+    },
+    "team-b": {
+      "scriptName": "team-b-api",
+      "repo": "${GITHUB_REPOSITORY_OWNER}/workers-platform-poc-dev-team-b",
+      "source": "src/index.js",
+      "routes": [
+        "/api2"
+      ],
+      "tags": [
+        "team:team-b",
+        "cost-center:cc-2002",
+        "env:prod",
+        "tier:restricted"
+      ],
+      "bindings": [
+        {
+          "type": "kv_namespace",
+          "name": "TEAM_KV",
+          "namespace_id": "${TEAM_B_KV_ID}"
+        }
+      ],
+      "limits": {
+        "cpuMs": 10,
+        "subRequests": 3
+      },
+      "egress": {
+        "allowedHosts": []
+      }
+    }
+  }
+}

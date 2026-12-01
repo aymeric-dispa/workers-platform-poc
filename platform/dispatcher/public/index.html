@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Overview · Workers for Platforms POC</title>
+  <script>
+    try {
+      const t = localStorage.getItem("wfp-theme") ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      if (t === "light") document.documentElement.setAttribute("data-theme", "light");
+    } catch {}
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body data-page="overview">
+  <main class="wrap" id="top">
+    <!-- ============================================================ HERO -->
+    <section class="hero">
+      <h1>Several teams ship Workers on one platform, within rules the platform team sets</h1>
+      <p class="lede">
+        A working model of how a platform team can let several development teams ship Workers on shared Cloudflare infrastructure while keeping
+        <em>routes, resources, limits, egress and ownership tags</em> under platform control - and without each team holding a Cloudflare API token.
+        It is built on <strong>Workers for Platforms</strong>: a dispatch namespace holding the teams' Workers, a dispatcher Worker that owns the zone,
+        and an Outbound Worker that owns egress. The hostname is protected by Cloudflare Access.
+      </p>
+      <p class="muted">
+        This page is served by the dispatcher on <code id="host">this hostname</code>; every request to a team's prefix (<code>/api1/…</code>, <code>/api2/…</code>) goes through it.
+      </p>
+      <div class="stats" id="stats">
+        <div><b id="stat-tenants" data-count>0</b><span>teams onboarded</span></div>
+        <div><b id="stat-routes" data-count>0</b><span>routes owned by the platform</span></div>
+        <div><b data-count="1">0</b><span>dispatch namespace (<code>platform-poc</code>)</span></div>
+        <div><b>0</b><span>Cloudflare tokens held by dev teams</span></div>
+      </div>
+    </section>
+
+    <!-- ========================================================= PROBLEM -->
+    <section id="problem" class="card">
+      <h2>Three problems this POC solves</h2>
+      <div class="cols-3">
+        <div class="pill-card solved">
+          <h4>Problem</h4>
+          <h3>No ownership visibility</h3>
+          <p>Nobody can tell which Workers or KV namespaces belong to which team.</p>
+          <h4 class="fix">In this POC</h4>
+          <p class="fix">Every team Worker carries <code>team:*</code> and <code>cost-center:*</code> tags, injected by the platform at upload, and the policy file names each team's KV namespace.</p>
+        </div>
+        <div class="pill-card solved">
+          <h4>Problem</h4>
+          <h3>No hard boundaries</h3>
+          <p>Nothing stops Team B from claiming a route that belongs to Team A, or binding Team A's KV to its own Worker.</p>
+          <h4 class="fix">In this POC</h4>
+          <p class="fix">Routes, bindings, limits and egress are decided by the platform. Team code cannot express them.</p>
+        </div>
+        <div class="pill-card solved">
+          <h4>Problem</h4>
+          <h3>Governance lives in pipelines</h3>
+          <p>Every rule has to be coded into each team's CI pipeline around <code>wrangler</code>; each new rule touches every pipeline.</p>
+          <h4 class="fix">In this POC</h4>
+          <p class="fix">Per-team rules live in one platform-owned policy file; the platform's pipeline applies it.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== ARCHITECTURE -->
+    <section id="architecture" class="card">
+      <h2>How a request is dispatched</h2>
+      <figure class="swimlane arch" aria-label="Client, Access, dispatcher Worker, dispatch namespace platform-poc with two team Workers">
+        <svg viewBox="0 0 1120 340" role="img">
+          <defs>
+            <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="arrow-head"/></marker>
+          </defs>
+
+          <g class="ns"><rect x="800" y="14" width="310" height="300" rx="12"/><text x="955" y="38" class="ns-title">dispatch namespace</text><text x="955" y="54" class="ns-sub">platform-poc</text></g>
+
+          <g class="box"><rect x="10" y="254" width="100" height="64" rx="10"/><text x="60" y="281">Client</text><text x="60" y="300" class="sub">browser</text></g>
+          <g class="box cf"><rect x="156" y="254" width="120" height="64" rx="10"/><text x="216" y="281">Access</text><text x="216" y="300" class="sub">who are you?</text></g>
+          <g class="box platform"><rect x="322" y="254" width="220" height="64" rx="10"/><text x="432" y="281">dispatcher Worker</text><text x="432" y="300" class="sub">platform-dispatcher · zone route</text></g>
+          <g class="box cf"><rect x="322" y="104" width="220" height="60" rx="10"/><text x="432" y="129">KV registry</text><text x="432" y="148" class="sub">prefix → script · limits · egress</text></g>
+
+          <g class="box team"><rect x="830" y="76" width="250" height="90" rx="10"/><text x="955" y="100" class="who-lbl">team Worker</text><text x="955" y="122">team-a-api</text><text x="955" y="144" class="sub">/api1 · TEAM_KV · egress allow-list</text></g>
+          <g class="box team"><rect x="830" y="186" width="250" height="90" rx="10"/><text x="955" y="210" class="who-lbl">team Worker</text><text x="955" y="232">team-b-api</text><text x="955" y="254" class="sub">/api2 · TEAM_KV · no egress</text></g>
+
+          <g class="flow a2">
+            <path d="M110 286 H156"/>
+            <path d="M276 286 H322"/>
+            <path d="M542 286 H596"/>
+            <path d="M596 121 V286"/>
+            <path d="M596 121 H830"/>
+            <path d="M596 231 H830"/>
+          </g>
+          <g class="flow dashed a2"><path d="M432 164 V254"/></g>
+
+          <g class="step"><circle cx="133" cy="286" r="13"/><text x="133" y="290">1</text></g>
+          <g class="step"><circle cx="299" cy="286" r="13"/><text x="299" y="290">2</text></g>
+          <g class="step"><circle cx="569" cy="286" r="13"/><text x="569" y="290">3</text></g>
+
+          <text x="606" y="111" class="call">env.DISPATCHER.get("team-a-api")</text>
+          <text x="606" y="221" class="call">env.DISPATCHER.get("team-b-api")</text>
+          <text x="446" y="214" class="caption">lookup, cached 60 s</text>
+        </svg>
+      </figure>
+      <ol class="steps">
+        <li><b>1</b><span>Cloudflare Access checks identity before anything runs.</span></li>
+        <li><b>2</b><span>The request reaches the dispatcher Worker, which looks the path prefix up in the KV registry.</span></li>
+        <li><b>3</b><span>The dispatcher calls <code>env.DISPATCHER.get(scriptName, { props }, { limits, outbound })</code> - the team's Worker runs with only the bindings and egress hosts the platform granted, under the limits the platform passes on the call. No match → 404 and no team code runs.</span></li>
+      </ol>
+    </section>
+
+    <!-- ======================================================= HOW IT WORKS -->
+    <section id="how" class="card">
+      <h2>How it works - two moments in time</h2>
+      <p class="muted">Two separate moments: <strong>when a team deploys</strong> and <strong>when a request arrives</strong>.</p>
+
+      <div class="two-col">
+        <div class="timeline">
+          <h3><span class="step-badge deploy">A</span> Deploy time <small>- runs in the platform's CI</small></h3>
+          <ol>
+            <li>
+              <b>The platform registers the team</b>
+              <p>One entry in <code>platform/tenants.json</code>. The platform's pipeline publishes every team's routes, limits and egress rules to the <code>REGISTRY</code> KV namespace - a lookup table, not code: each entry holds the <em>name</em> the team's code is uploaded under.</p>
+              <span class="who platform">platform</span> <a class="src-link" href="/source" data-src="platform/deploy-tenant.mjs" data-start="async function publishRegistry" data-end="close">view code ↗</a>
+            </li>
+            <li>
+              <b>A dev team pushes code</b>
+              <p>A plain Worker, in the team's own repository. No <code>wrangler.toml</code>, no routes, no KV ids, no Cloudflare token.</p>
+              <span class="who team">team</span> <a class="src-link" href="/source" data-src="team-a-repo/src/index.js" data-start="/**" data-end="*/">see the file ↗</a>
+            </li>
+            <li>
+              <b>The platform's deploy step runs</b>
+              <p><code>platform/deploy-tenant.mjs team-a</code>. It refuses if the team is not in <code>platform/tenants.json</code>. Then it runs example governance checks on the code (file size, a scan for Cloudflare credential names).</p>
+              <span class="who platform">platform</span> <a class="src-link" href="/source" data-src="platform/deploy-tenant.mjs" data-start="if (!tenant) {" data-end="close">onboarding gate ↗</a> <a class="src-link" href="/source" data-src="platform/deploy-tenant.mjs" data-start="function governanceChecks" data-end="close">governance checks ↗</a>
+            </li>
+            <li>
+              <b>Code is uploaded into the dispatch namespace</b>
+              <p>One API call. The <em>metadata</em> of that call - bindings, tags, compatibility date - comes from <code>tenants.json</code>, not from the team. The team's Worker receives exactly the resources it was granted.</p>
+              <span class="who platform">platform</span> <a class="src-link" href="/source" data-src="platform/deploy-tenant.mjs" data-start="const metadata = {" data-end="  );">the upload call ↗</a> <a class="src-link" href="/source" data-src="platform/tenants.json" data-start="&quot;team-a&quot;: {" data-end="close">the policy entry ↗</a>
+            </li>
+          </ol>
+        </div>
+
+        <div class="timeline">
+          <h3><span class="step-badge request">B</span> Runtime <small>- on every request</small></h3>
+          <ol>
+            <li>
+              <b>Request hits the zone</b>
+              <p>Cloudflare Access checks identity first. Then the Worker on the zone's catch-all route - <code>platform-dispatcher</code> - receives it.</p>
+              <span class="who platform">platform</span> <a class="src-link" href="/source" data-src="platform/dispatcher/wrangler.jsonc" data-start="&quot;routes&quot;: [" data-end="close">the route ↗</a>
+            </li>
+            <li>
+              <b>Dispatcher reads the registry from KV</b>
+              <p>Cached for 60 s per location. Matches the longest route prefix: <code>/api1/…</code> → team-a. No match → 404, no team code runs.</p>
+              <span class="who platform">platform</span> <a class="src-link" href="/source" data-src="platform/dispatcher/src/index.js" data-start="async function loadRegistry" data-end="close">read + cache ↗</a> <a class="src-link" href="/source" data-src="platform/dispatcher/src/index.js" data-start="function matchRoute" data-end="close">route match ↗</a>
+            </li>
+            <li>
+              <b>Dispatcher calls the team Worker - with guardrails</b>
+              <p><code>env.DISPATCHER.get(scriptName, { props }, { limits, outbound })</code> - <code>scriptName</code> is just the name the team's code was uploaded under (e.g. <code>team-a-api</code>); the registry maps the route to that name. Route context (<code>props</code>), CPU / subrequest limits and the egress allow-list are all passed <strong>on this call</strong>, so they are per request and can change without any redeploy.</p>
+              <span class="who platform">platform</span> <a class="src-link" href="/source" data-src="platform/dispatcher/src/index.js" data-start="const worker = env.DISPATCHER.get(" data-end="response = await worker.fetch(requestForTeam(request, url, prefix));">view code ↗</a>
+            </li>
+            <li>
+              <b>Team Worker runs in its sandbox</b>
+              <p>Sees the path with the prefix stripped (<code>/whoami</code>, not <code>/api1/whoami</code>). Receives its route context through <code>ctx.props</code>, set by the dispatcher on every call. Only its own bindings exist in <code>env</code>. The visitor's Access credentials are removed from the request before it is called.</p>
+              <span class="who team">team</span> <a class="src-link" href="/source" data-src="platform/dispatcher/src/index.js" data-start="function requestForTeam" data-end="close">the request it receives ↗</a> <a class="src-link" href="/source" data-src="platform/dispatcher/src/index.js" data-start="const props = {" data-end="close">props ↗</a> <a class="src-link" href="/source" data-src="team-a-repo/src/index.js" data-start="const info = {" data-end="close">what the team sees ↗</a>
+            </li>
+            <li>
+              <b>Any <code>fetch()</code> goes through the Outbound Worker</b>
+              <p><code>platform-outbound</code> receives the team's name and its allow-list as parameters and blocks anything else with a 403.</p>
+              <span class="who platform">platform</span> <a class="src-link" href="/source" data-src="platform/outbound/src/index.js" data-start="if (!allowedHosts.includes" data-end="close">the check ↗</a> <a class="src-link" href="/source" data-src="platform/dispatcher/wrangler.jsonc" data-start="&quot;outbound&quot;: {" data-end="close">how it is attached ↗</a>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================= WHO CONTROLS -->
+    <section id="control" class="card">
+      <h2>Who controls what</h2>
+      
+      <table class="control">
+        <thead>
+          <tr><th>Concern</th><th>Decided by</th><th>Where</th><th>Enforced by</th><th>Change requires</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Business logic</td><td><span class="who team">team</span></td><td>the team's own repository <a class="src-link" href="/source" data-src="team-a-repo/src/index.js" data-start="export default {" data-end="close">code ↗</a></td><td>-</td><td>team push + platform deploy step</td></tr>
+          <tr><td>Which route a team answers on</td><td><span class="who platform">platform</span></td><td><code>tenants.json</code> → KV registry <a class="src-link" href="/source" data-src="platform/tenants.json" data-start="&quot;routes&quot;: [" data-end="close">code ↗</a></td><td>dispatcher, at request time</td><td>registry update (no redeploy)</td></tr>
+          <tr><td>Which KV / R2 / D1 a team can use</td><td><span class="who platform">platform</span></td><td><code>tenants.json</code> → upload metadata <a class="src-link" href="/source" data-src="platform/tenants.json" data-start="&quot;bindings&quot;: [" data-end="close">code ↗</a></td><td>runtime: binding exists or it does not</td><td>re-upload of that team's script</td></tr>
+          <tr><td>CPU and subrequest budget</td><td><span class="who platform">platform</span></td><td><code>tenants.json</code> → KV registry <a class="src-link" href="/source" data-src="platform/tenants.json" data-start="&quot;limits&quot;: {" data-end="close">code ↗</a></td><td>runtime, per invocation</td><td>registry update (no redeploy)</td></tr>
+          <tr><td>Which hosts a team may call</td><td><span class="who platform">platform</span></td><td><code>tenants.json</code> → KV registry <a class="src-link" href="/source" data-src="platform/tenants.json" data-start="&quot;egress&quot;: {" data-end="close">code ↗</a></td><td>Outbound Worker, per <code>fetch()</code></td><td>registry update (no redeploy)</td></tr>
+          <tr><td>Ownership tags</td><td><span class="who platform">platform</span></td><td><code>tenants.json</code> → upload metadata <a class="src-link" href="/source" data-src="platform/tenants.json" data-start="&quot;tags&quot;: [" data-end="close">code ↗</a></td><td>attached to the script; visible via API</td><td>re-upload of that team's script</td></tr>
+          <tr><td>Runtime version (compatibility date)</td><td><span class="who platform">platform</span></td><td><code>tenants.json</code> → upload metadata <a class="src-link" href="/source" data-src="platform/tenants.json" data-start="&quot;compatibility_date&quot;">code ↗</a></td><td>Workers runtime</td><td>re-upload of that team's script</td></tr>
+          <tr><td>Who may edit any of the above</td><td><span class="who platform">platform</span></td><td>Cloudflare RBAC + repo permissions</td><td>Cloudflare API / git</td><td>-</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+
+    <section class="card next">
+      <h2>Explore</h2>
+      <div class="cols-3">
+        <a class="next-card" href="/demo"><b>In action →</b><span>Send real requests through the dispatcher and watch routing, isolation and egress control happen.</span></a>
+        <a class="next-card" href="/walkthrough"><b>Walkthrough →</b><span>How this fits a normal branch → review → merge → deploy loop, and who does what.</span></a>
+        <a class="next-card" href="/source"><b>Source →</b><span>The files behind this POC, platform-owned vs team-owned.</span></a>
+      </div>
+    </section>
+  </main>
+  <script src="/focus.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "platform-outbound",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  // Only ever called by the runtime, for fetch() calls made by team Workers:
+  // it needs no public URL of its own.
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}

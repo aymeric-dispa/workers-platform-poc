@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+platform/dispatcher/public/_src/
+.dev.vars
+.env
+*.log
+.DS_Store
+.team-repos/
+platform/dispatcher/wrangler.deploy.jsonc

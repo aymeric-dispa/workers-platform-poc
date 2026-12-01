@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Migration · Workers for Platforms POC</title>
+  <script>
+    try {
+      const t = localStorage.getItem("wfp-theme") ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      if (t === "light") document.documentElement.setAttribute("data-theme", "light");
+    } catch {}
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body data-page="migration">
+  <main class="wrap" id="top">
+    <section class="hero card">
+      <h1>Migrating an existing Worker, with no outage</h1>
+      <p class="lede">Build the new one, ship it, and switch the route when you are happy. The old Worker keeps serving until that switch.</p>
+    </section>
+
+    <section class="card">
+      <h2>The steps</h2>
+      <ol class="steps">
+        <li><b>1</b><span><strong>Build.</strong> Move the Worker's code into a team repository, and everything that is not code (route, bindings) from its Wrangler configuration into the policy file. <em>Traffic: unchanged.</em></span></li>
+        <li><b>2</b><span><strong>Deploy.</strong> The platform's pipeline uploads it into the dispatch namespace. Nothing routes to it yet; the old Worker keeps serving. <em>Traffic: unchanged.</em></span></li>
+        <li><b>3</b><span><strong>Switch when happy.</strong> Delete the old Worker's route. The dispatcher's catch-all route takes over. <em>Undo: re-add the route.</em></span></li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>Check before you switch</h2>
+      <ul>
+        <li><strong>Test in a lower environment first.</strong> Try the whole migration somewhere that is not production before you switch real traffic.</li>
+        <li><strong>Configuration:</strong> nothing from the old Wrangler configuration moves with the code.
+          <span class="muted small" style="display:block; margin:2px 0 10px;">Check each of these before the switch: bindings and variables, secrets, the compatibility date and any compatibility flags.</span></li>
+        <li><strong>Egress:</strong> outbound calls to hosts that are not on the team's allow-list now get a <code>403</code>.
+          <span class="muted small" style="display:block; margin:2px 0 10px;">List the hosts it needs in the policy first. Some other kinds of outbound connection, such as raw TCP, also behave differently with an Outbound Worker attached (<a href="https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/outbound-workers/" target="_blank" rel="noopener">docs ↗</a>).</span></li>
+        <li><strong><code>request.cf</code> and the cache:</strong> different in an untrusted namespace, which is the default.
+          <span class="muted small" style="display:block; margin:2px 0 10px;">No <code>request.cf</code>, an isolated cache per Worker, no <code>caches.default</code>, and <code>cf</code> options on outgoing <code>fetch()</code> are ignored. A <em>trusted</em> namespace has <code>request.cf</code> and is described as meant for internal platforms where the company controls all the code; its Workers then share one cache (<a href="https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/reference/worker-isolation/" target="_blank" rel="noopener">docs ↗</a>).</span></li>
+        <li><strong>The request the Worker receives:</strong> no route prefix and no Access credentials.
+          <span class="muted small" style="display:block; margin:2px 0 10px;">This POC's dispatcher removes both. <code>/legacy/whoami</code> arrives as <code>/whoami</code>, so code that matches on the full path stops matching; the original path is in <code>ctx.props.publicPath</code>. These are choices made in the dispatcher, not Workers for Platforms rules.</span></li>
+        <li><strong>More than an HTTP handler:</strong> plan it separately.
+          <span class="muted small" style="display:block; margin:2px 0 10px;">The dispatcher only forwards HTTP requests. A Worker that also runs on a cron trigger, consumes a queue or has a custom domain needs its own plan. Durable Objects and their stored data need their own migration plan (<a href="https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/" target="_blank" rel="noopener">docs ↗</a>).</span></li>
+      </ul>
+      <p class="muted">General guidance, not an exhaustive list - please review based on your own configuration and use cases.</p>
+    </section>
+  </main>
+  <script src="/focus.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

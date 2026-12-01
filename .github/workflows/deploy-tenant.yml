@@ -1,0 +1,45 @@
+# Deploys one team's Worker. Started by a team's repository after a change to its main branch, with
+# its team name and the commit. The code is fetched from the repository the
+# policy names, never one the caller picks. The Cloudflare token is a secret on
+# the "tenants" environment, so team repositories never hold it.
+name: Deploy tenant
+run-name: "Deploy tenant · ${{ inputs.team }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      team:
+        description: "Team to deploy (its name in platform/tenants.json)"
+        required: true
+        type: string
+      ref:
+        description: "Commit of the team's own repository (full SHA). Empty: its default branch."
+        required: false
+        type: string
+
+concurrency:
+  group: deploy-tenant
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy · ${{ inputs.team }}
+    runs-on: ubuntu-latest
+    environment: tenants
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check and upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TEAM_REPO_KEYS: ${{ secrets.TEAM_REPO_KEYS }} # read-only keys for the team repositories
+          # Account-specific values, written ${NAME} in tenants.json.
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REGISTRY_KV_ID: ${{ secrets.REGISTRY_KV_ID }}
+          TEAM_KV_IDS: ${{ secrets.TEAM_KV_IDS }}
+          # Passed through env, never interpolated into the command.
+          TEAM: ${{ inputs.team }}
+          REF: ${{ inputs.ref }}
+        run: node platform/deploy-tenant.mjs "$TEAM" ${REF:+"--ref=$REF"}

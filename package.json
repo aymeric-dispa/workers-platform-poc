@@ -1,0 +1,20 @@
+{
+  "name": "workers-platform-poc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Workers for Platforms POC: platform-owned routing, bindings, limits and egress for per-team sandboxed Workers",
+  "scripts": {
+    "deploy:outbound": "wrangler deploy -c platform/outbound/wrangler.jsonc",
+    "sync:sources": "node platform/dispatcher/scripts/sync-sources.mjs",
+    "verify:links": "node platform/dispatcher/scripts/verify-links.mjs",
+    "fetch:teams": "node platform/deploy-tenant.mjs --all --dry-run",
+    "deploy:dispatcher": "npm run verify:links && npm run fetch:teams && npm run sync:sources && node platform/dispatcher/scripts/render-config.mjs && wrangler deploy -c platform/dispatcher/wrangler.deploy.jsonc",
+    "deploy:platform": "npm run deploy:outbound && npm run deploy:dispatcher",
+    "deploy:tenant": "node platform/deploy-tenant.mjs",
+    "deploy:tenants": "node platform/deploy-tenant.mjs --all"
+  },
+  "devDependencies": {
+    "wrangler": "^4.119.0"
+  }
+}

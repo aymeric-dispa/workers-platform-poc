@@ -1,0 +1,6 @@
+# Everything in this repository is the control plane -> the platform team reviews.
+# Team code is not here: each team has its own repository, with its own reviewers.
+# In a real setup this would be a GitHub team (e.g. @org/platform), enforced by
+# branch protection; this demo's private repositories do not enforce it.
+
+*    @your-org/platform-team

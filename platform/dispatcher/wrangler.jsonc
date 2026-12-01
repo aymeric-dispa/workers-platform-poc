@@ -1,0 +1,26 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "platform-dispatcher",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "routes": [
+    { "pattern": "${PLATFORM_HOSTNAME}/*", "zone_name": "${PLATFORM_HOSTNAME}" }
+  ],
+  "assets": {
+    "directory": "./public"
+  },
+  "kv_namespaces": [
+    { "binding": "REGISTRY", "id": "${REGISTRY_KV_ID}" }
+  ],
+  "dispatch_namespaces": [
+    {
+      "binding": "DISPATCHER",
+      "namespace": "platform-poc",
+      "outbound": {
+        "service": "platform-outbound",
+        "parameters": ["tenant", "allowedHosts"]
+      }
+    }
+  ],
+  "observability": { "enabled": true }
+}

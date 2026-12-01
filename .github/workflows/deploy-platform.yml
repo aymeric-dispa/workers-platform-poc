@@ -1,0 +1,53 @@
+# The platform team's own pipeline. Runs on a push to main that changes
+# platform/ or package.json, and on a manual run.
+#
+# The Cloudflare token is a secret on the "platform" environment.
+name: Deploy platform
+
+on:
+  push:
+    branches: [main]
+    paths: ["platform/**", "package.json"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-platform
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy platform
+    runs-on: ubuntu-latest
+    environment: platform
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      TEAM_REPO_KEYS: ${{ secrets.TEAM_REPO_KEYS }} # read-only keys for the team repositories
+      # Account-specific values, written ${NAME} in tenants.json and wrangler.jsonc.
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PLATFORM_HOSTNAME: ${{ secrets.PLATFORM_HOSTNAME }}
+      REGISTRY_KV_ID: ${{ secrets.REGISTRY_KV_ID }}
+      TEAM_KV_IDS: ${{ secrets.TEAM_KV_IDS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Check the policy (dry run, nothing is uploaded)
+        run: node platform/deploy-tenant.mjs --all --dry-run
+
+      - name: Deploy the Outbound Worker and the dispatcher
+        run: npm run deploy:platform
+
+      # Bindings and tags are attached at upload, so a team whose entry in
+      # platform/tenants.json changed is uploaded again (all teams on a manual run).
+      # Routes, limits and egress live in the registry, rewritten for every team
+      # on every run.
+      - name: Apply policy changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: node platform/deploy-tenant.mjs --changed-since="$BEFORE"

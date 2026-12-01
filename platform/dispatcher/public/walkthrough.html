@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Walkthrough · Workers for Platforms POC</title>
+  <script>
+    try {
+      const t = localStorage.getItem("wfp-theme") ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      if (t === "light") document.documentElement.setAttribute("data-theme", "light");
+    } catch {}
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/walkthrough.css" />
+</head>
+<body class="wt" data-page="walkthrough">
+  <div class="wt-app" id="wt-app">
+    <div class="wt-progress" aria-hidden="true"><i id="wt-progress"></i></div>
+
+    <header class="wt-top">
+      <button class="wt-exit" id="wt-exit" type="button" title="Leave full screen (Esc)">✕ <span>Exit full screen</span></button>
+      <ol class="wt-rail" id="wt-rail" aria-label="Steps"></ol>
+      <button class="wt-tool" id="wt-full" type="button" title="Full screen (F)">⛶ <span>Full screen</span></button>
+    </header>
+
+    <div class="wt-map" id="wt-map" aria-hidden="true"></div>
+
+    <div class="wt-main" role="main">
+      <section class="wt-story" aria-live="polite">
+        <div class="wt-kicker"><span id="wt-count"></span><span id="wt-who" class="who"></span></div>
+        <h1 id="wt-title"></h1>
+        <p id="wt-lead" class="wt-lead"></p>
+        <ol id="wt-beats" class="wt-beats"></ol>
+      </section>
+      <section class="wt-stage-wrap">
+        <div id="wt-stage" class="wt-stage"></div>
+      </section>
+    </div>
+
+    <div class="wt-finale" id="wt-finale" hidden>
+      <canvas id="wt-confetti"></canvas>
+      <div class="wt-finale-card">
+        <p class="wt-kicker" id="wt-finale-kicker"></p>
+        <h2 id="wt-finale-title"></h2>
+        <div class="wt-facts" id="wt-facts"></div>
+        <div class="wt-finale-actions">
+          <button id="wt-restart" class="wt-nav primary" type="button">Start over ↺</button>
+          <a class="wt-nav" id="wt-finale-next" href="/demo">Try it in action →</a>
+        </div>
+        <p class="muted small disclaimer">This is a proof of concept showing one way to build a multi-team platform on Workers for Platforms. It has not gone through the testing required for production use. We suggest treating it as a starting point and adapting it to your own requirements before using it in production.</p>
+      </div>
+    </div>
+
+    <footer class="wt-foot">
+      <button id="wt-prev" class="wt-nav" type="button">← Back</button>
+      <p class="wt-keys"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>↑</kbd> <kbd>↓</kbd> jump a step · <kbd>1</kbd>–<kbd id="wt-maxkey">7</kbd> go to a step · <kbd>F</kbd> full screen</p>
+      <button id="wt-next" class="wt-nav primary" type="button">Next →</button>
+    </footer>
+  </div>
+  <script src="/focus.js"></script>
+  <script src="/app.js"></script>
+  <script src="/walkthrough.js"></script>
+</body>
+</html>

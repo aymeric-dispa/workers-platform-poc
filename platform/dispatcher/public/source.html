@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Source · Workers for Platforms POC</title>
+  <script>
+    try {
+      const t = localStorage.getItem("wfp-theme") ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      if (t === "light") document.documentElement.setAttribute("data-theme", "light");
+    } catch {}
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body data-page="source">
+  <main class="wrap" id="top">
+    <!-- =========================================================== SOURCE -->
+    <section id="source" class="card">
+      <div class="row-between">
+        <h2>Source <small class="muted">- the files behind this POC</small></h2>
+        <span class="muted small" id="src-generated"></span>
+      </div>
+      <p class="muted">Copied from the repositories when the dispatcher was last deployed. Pick a file in the tree, then use the "Walk me through" steps to jump to the parts that matter. Orange = platform-owned, blue = what a dev team ships.</p>
+      <div id="source-mount"></div>
+    </section>
+
+  </main>
+  <script src="/focus.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

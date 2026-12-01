@@ -1,0 +1,30 @@
+# Runs on every pull request to main. No credentials, no deploys - just the checks a
+# reviewer wants green before approving.
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  checks:
+    name: Governance + verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Syntax
+        run: |
+          for f in platform/dispatcher/src/index.js platform/outbound/src/index.js platform/deploy-tenant.mjs platform/dispatcher/public/app.js platform/dispatcher/public/focus.js platform/dispatcher/public/walkthrough.js; do
+            node --check "$f"
+          done
+      - name: Dashboard links resolve
+        run: npm run verify:links
+      # Checks the policy file itself. Team code lives in the team repositories and
+      # is only checked here if the runner can read them; otherwise it is skipped.
+      - name: Policy file is valid (dry run)
+        run: node platform/deploy-tenant.mjs --all --dry-run

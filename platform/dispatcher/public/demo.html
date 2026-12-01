@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>In action · Workers for Platforms POC</title>
+  <script>
+    try {
+      const t = localStorage.getItem("wfp-theme") ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      if (t === "light") document.documentElement.setAttribute("data-theme", "light");
+    } catch {}
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body data-page="demo">
+  <main class="wrap" id="top">
+    <!-- ========================================================= REGISTRY -->
+    <section id="tenants" class="card">
+      <div class="row-between">
+        <h2>Team registry <small class="muted">- read from KV (cached up to 60 s)</small></h2>
+        <button class="ghost" id="reload">Reload</button>
+      </div>
+      <p class="muted">Each team's Worker is stored in the dispatch namespace under the Worker name shown. This is the exact data the dispatcher uses to route your requests. It was written by <code>deploy-tenant.mjs</code> from <code>platform/tenants.json</code>. Last published: <span id="updated">–</span>.</p>
+      <div id="tenant-cards" class="grid"></div>
+    </section>
+
+    <!-- ======================================================= LIVE TESTS -->
+    <section id="tests" class="card">
+      <h2>Live tests</h2>
+      <div class="pipeline" id="pipeline" aria-label="Request path, left to right">
+        <div class="pnode" data-n="0"><span class="who plain">cloudflare</span><b>Request</b><small>Access-authenticated</small></div>
+        <div class="pline"><i></i></div>
+        <div class="pnode platform" data-n="1"><span class="who platform">platform</span><b>Dispatcher</b><small>registry · limits · egress</small></div>
+        <div class="pline"><i></i></div>
+        <div class="pnode team" data-n="2"><span class="who team">team</span><b>Team Worker</b><small>sandbox · granted bindings</small></div>
+        <div class="pline"><i></i></div>
+        <div class="pnode platform" data-n="3"><span class="who platform">platform</span><b>Outbound</b><small>egress allow-list</small></div>
+        <div class="pline"><i></i></div>
+        <div class="pnode" data-n="4"><span class="who plain">external</span><b>Internet</b><small>only allowed hosts</small></div>
+      </div>
+      <p class="muted">Every button sends a real request from your browser through the dispatcher. Each shows what <em>should</em> happen - some are meant to succeed, others are meant to be <strong>refused by the platform</strong>; the result panel tells you whether it did.</p>
+
+      <div class="scenario">
+        <h3>1 · Routing belongs to the platform</h3>
+        <p>Teams cannot claim a route. The dispatcher maps each prefix to one team; a path nobody owns never reaches any team code.</p>
+        <div class="btns" id="routing-tests"></div>
+      </div>
+
+      <div class="scenario">
+        <h3>2 · Resources are granted, not declared</h3>
+        <p>team-a and team-b each received their <em>own</em> KV namespace under the same binding name <code>TEAM_KV</code>. Every response lists what the Worker actually holds, in <code>bindings_granted_by_platform</code>: only <code>TEAM_KV</code>. In the third test team-a's own code tries to read team-b's KV and fails, because it was never granted that binding.</p>
+        <div class="btns">
+          <button data-req="/api1/kv" data-expect="200|team-a">team-a writes to its KV <em>→ 200, counter increments</em></button>
+          <button data-req="/api2/kv" data-expect="200|team-b">team-b writes to its KV <em>→ 200, separate counter</em></button>
+          <button data-req="/api1/kv/other-team" data-expect="403|team-a" class="warn">team-a tries to read team-b's KV <em>→ 403 binding_not_granted</em></button>
+        </div>
+      </div>
+
+      <div class="scenario">
+        <h3>3 · Egress is a platform policy</h3>
+        <p>The Outbound Worker sees every <code>fetch()</code> a team makes. team-a may call <code>www.cloudflare.com</code> and <code>api.github.com</code>; team-b may call nothing.</p>
+        <div class="btns">
+          <button data-req="/api1/egress?url=https://www.cloudflare.com/cdn-cgi/trace" data-expect="200|team-a">team-a → cloudflare.com <em>→ 200, upstream reached</em></button>
+          <button data-req="/api1/egress?url=https://example.com/" data-expect="403|team-a" class="warn">team-a → example.com <em>→ 403 egress_blocked</em></button>
+          <button data-req="/api2/egress?url=https://www.cloudflare.com/cdn-cgi/trace" data-expect="403|team-b" class="warn">team-b → cloudflare.com <em>→ 403 egress_blocked</em></button>
+        </div>
+      </div>
+
+      <div id="result" class="result hidden">
+        <div class="result-head">
+          <span id="r-verdict" class="verdict"></span>
+          <code id="r-url"></code>
+          <span id="r-status" class="status"></span>
+          <span id="r-time" class="muted"></span>
+        </div>
+        <div class="result-body">
+          <div>
+            <h4>What the dispatcher added</h4>
+            <pre id="r-headers"></pre>
+            <p class="muted small">These headers are set by <code>platform-dispatcher</code> after the team Worker responded. The team cannot forge or remove them.</p>
+          </div>
+          <div>
+            <h4>Response body</h4>
+            <pre id="r-body"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+  <script src="/focus.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
